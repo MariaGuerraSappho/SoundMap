@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Conference Sound Map</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>Conference Sound Map</h1>
+  </header>
+
+  <nav class="tab-nav">
+    <button class="tab-btn active" data-tab="record">Record</button>
+    <button class="tab-btn" data-tab="map">Map</button>
+  </nav>
+
+  <div class="not-configured hidden" id="notConfigured">
+    Supabase isn't set up yet — see <code>config.js</code> and <code>setup.sql</code>. The recording and sonogram still work locally, but nothing will upload or appear on the shared map until that's done.
+  </div>
+
+  <!-- Record Tab -->
+  <section class="tab-content active" id="recordTab">
+    <div class="record-stage">
+      <canvas id="fftCanvas" class="sonogram-canvas"></canvas>
+      <div class="record-timer hidden" id="recordTimer">0s</div>
+    </div>
+
+    <button class="btn-record" id="recordBtn">Tap to record</button>
+    <p class="record-hint" id="recordHint">Records up to 15 seconds — tap again to stop early.</p>
+
+    <div class="review-panel hidden" id="reviewPanel">
+      <audio id="reviewAudio" controls></audio>
+
+      <div class="tag-picker" id="tagPicker"></div>
+
+      <input type="text" id="customTag" class="custom-tag-input" placeholder="Add your own tag (optional)" maxlength="24">
+
+      <div class="review-actions">
+        <button class="btn-secondary" id="discardBtn">Discard</button>
+        <button class="btn-primary" id="addToMapBtn">Add to map</button>
+      </div>
+      <p class="status-line" id="uploadStatus"></p>
+    </div>
+  </section>
+
+  <!-- Map Tab -->
+  <section class="tab-content" id="mapTab">
+    <div id="leafletMap" class="leaflet-map"></div>
+  </section>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
