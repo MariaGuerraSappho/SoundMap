@@ -1,11 +1,13 @@
 :root {
-  --bg: #0f1115;
-  --surface: #1a1d24;
-  --accent: #38bdf8;
-  --accent-dim: #0ea5e9;
-  --text: #f1f5f9;
-  --text-dim: #94a3b8;
-  --danger: #f87171;
+  --bg: #f4efe1;
+  --surface: #eae1cb;
+  --ink: #2f2a1e;
+  --ink-dim: #6e6350;
+  --moss: #4c6b3f;
+  --moss-dark: #33492a;
+  --clay: #c1693f;
+  --clay-dark: #9c4f2b;
+  --line: #d8cbaa;
 }
 
 * {
@@ -20,25 +22,33 @@ html, body {
 body {
   margin: 0;
   background: var(--bg);
-  color: var(--text);
-  font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  background-image:
+    radial-gradient(ellipse at 10% 0%, rgba(76, 107, 63, 0.10), transparent 55%),
+    radial-gradient(ellipse at 90% 100%, rgba(193, 105, 63, 0.08), transparent 55%);
+  color: var(--ink);
+  font-family: "Nunito Sans", -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
   display: flex;
   flex-direction: column;
 }
 
 .app-header {
-  padding: 1rem 1.25rem;
-  border-bottom: 1px solid #262a33;
+  padding: 1.1rem 1.25rem 0.9rem;
+  border-bottom: 1px solid var(--line);
 }
 
 .app-header h1 {
   margin: 0;
-  font-size: 1.3rem;
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 600;
+  font-size: 1.4rem;
+  letter-spacing: -0.01em;
+  color: var(--moss-dark);
 }
 
 .tab-nav {
   display: flex;
-  border-bottom: 1px solid #262a33;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
 }
 
 .tab-btn {
@@ -46,7 +56,8 @@ body {
   padding: 0.9rem;
   background: none;
   border: none;
-  color: var(--text-dim);
+  color: var(--ink-dim);
+  font-family: "Nunito Sans", sans-serif;
   font-size: 1rem;
   font-weight: 700;
   border-bottom: 3px solid transparent;
@@ -56,20 +67,21 @@ body {
 }
 
 .tab-btn.active {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
+  color: var(--moss);
+  border-bottom-color: var(--moss);
 }
 
 .not-configured {
-  background: #422006;
-  color: #fde68a;
+  background: #efe6cf;
+  color: var(--clay-dark);
+  border-bottom: 1px solid var(--line);
   font-size: 0.85rem;
   padding: 0.6rem 1rem;
   line-height: 1.4;
 }
 
 .not-configured code {
-  background: rgba(0, 0, 0, 0.25);
+  background: rgba(47, 42, 30, 0.08);
   padding: 0.1rem 0.35rem;
   border-radius: 4px;
 }
@@ -95,11 +107,12 @@ body {
 /* Record tab */
 .record-stage {
   position: relative;
-  border-radius: 16px;
+  border-radius: 22px;
   overflow: hidden;
-  background: #0f172a;
+  background: #24301f;
   height: 200px;
   flex-shrink: 0;
+  border: 1px solid var(--moss-dark);
 }
 
 .sonogram-canvas {
@@ -112,7 +125,8 @@ body {
   position: absolute;
   top: 0.6rem;
   right: 0.75rem;
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(36, 48, 31, 0.7);
+  color: #f4efe1;
   padding: 0.25rem 0.7rem;
   border-radius: 999px;
   font-weight: 700;
@@ -121,24 +135,27 @@ body {
 
 .btn-record {
   min-height: 72px;
-  border-radius: 20px;
+  border-radius: 22px;
   border: none;
-  background: linear-gradient(180deg, #f87171, #dc2626);
-  color: white;
+  background: linear-gradient(180deg, var(--clay), var(--clay-dark));
+  color: #fdf6ea;
+  font-family: "Fraunces", Georgia, serif;
   font-size: 1.2rem;
-  font-weight: 800;
+  font-weight: 600;
   cursor: pointer;
   touch-action: manipulation;
+  box-shadow: 0 10px 22px rgba(156, 79, 43, 0.25);
 }
 
 .btn-record.recording {
-  background: linear-gradient(180deg, #64748b, #475569);
+  background: linear-gradient(180deg, #8a8064, #6b6249);
+  box-shadow: none;
 }
 
 .record-hint {
   margin: 0;
   text-align: center;
-  color: var(--text-dim);
+  color: var(--ink-dim);
   font-size: 0.85rem;
 }
 
@@ -147,8 +164,9 @@ body {
   flex-direction: column;
   gap: 0.85rem;
   background: var(--surface);
-  border-radius: 16px;
-  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 1.1rem;
 }
 
 .review-panel audio {
@@ -164,27 +182,29 @@ body {
 .tag-chip {
   padding: 0.45rem 0.9rem;
   border-radius: 999px;
-  border: 2px solid #333947;
-  background: transparent;
-  color: var(--text-dim);
+  border: 2px solid var(--line);
+  background: var(--bg);
+  color: var(--ink-dim);
+  font-family: "Nunito Sans", sans-serif;
   font-size: 0.9rem;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
   touch-action: manipulation;
   min-height: 40px;
 }
 
 .tag-chip.selected {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: rgba(56, 189, 248, 0.12);
+  border-color: var(--moss);
+  color: var(--moss-dark);
+  background: rgba(76, 107, 63, 0.14);
 }
 
 .custom-tag-input {
-  border: 2px solid #333947;
-  background: #12141a;
-  color: var(--text);
-  border-radius: 12px;
+  border: 2px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Nunito Sans", sans-serif;
+  border-radius: 14px;
   padding: 0.65rem 0.85rem;
   font-size: 1rem;
   min-height: 44px;
@@ -198,34 +218,35 @@ body {
 .btn-primary, .btn-secondary {
   flex: 1;
   min-height: 52px;
-  border-radius: 14px;
+  border-radius: 16px;
   border: none;
+  font-family: "Nunito Sans", sans-serif;
   font-size: 1rem;
-  font-weight: 700;
+  font-weight: 800;
   cursor: pointer;
   touch-action: manipulation;
 }
 
 .btn-primary {
-  background: var(--accent);
-  color: #04121b;
+  background: var(--moss);
+  color: #fbf8ef;
 }
 
 .btn-secondary {
   background: transparent;
-  border: 2px solid #333947;
-  color: var(--text-dim);
+  border: 2px solid var(--line);
+  color: var(--ink-dim);
 }
 
 .status-line {
   margin: 0;
   font-size: 0.85rem;
-  color: var(--text-dim);
+  color: var(--ink-dim);
   min-height: 1.2em;
 }
 
 .status-line.error {
-  color: var(--danger);
+  color: var(--clay-dark);
 }
 
 /* Map tab */
@@ -240,11 +261,12 @@ body {
 
 .pin-popup {
   min-width: 180px;
+  font-family: "Nunito Sans", sans-serif;
 }
 
 .pin-popup img {
   width: 100%;
-  border-radius: 8px;
+  border-radius: 10px;
   margin-bottom: 0.5rem;
 }
 
@@ -256,12 +278,12 @@ body {
 }
 
 .pin-popup .pin-tags span {
-  background: #eef2f7;
+  background: #eef2e6;
   border-radius: 999px;
   padding: 0.15rem 0.6rem;
   font-size: 0.75rem;
   font-weight: 700;
-  color: #334155;
+  color: var(--moss-dark);
 }
 
 .pin-popup audio {
@@ -272,7 +294,7 @@ body {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--accent-dim);
-  border: 2px solid white;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  background: var(--moss);
+  border: 2px solid #fdf6ea;
+  box-shadow: 0 2px 6px rgba(47, 42, 30, 0.35);
 }
