@@ -10,7 +10,8 @@ const TAGS = [
 const isConfigured = SUPABASE_URL && SUPABASE_ANON_KEY && !SUPABASE_URL.startsWith('YOUR_');
 const supabase = isConfigured ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
-const MAX_RECORD_MS = 15000;
+// Not a UI-facing limit — just a safety net in case someone forgets a mic open.
+const SAFETY_MAX_RECORD_MS = 5 * 60 * 1000;
 
 class App {
   constructor() {
@@ -22,6 +23,7 @@ class App {
 
     this.recordedBlob = null;
     this.sonogramBlob = null;
+    this.photoBlob = null;
     this.selectedTags = new Set();
 
     this.map = null;
@@ -41,6 +43,8 @@ class App {
     document.getElementById('recordBtn').addEventListener('click', () => this.toggleRecording());
     document.getElementById('discardBtn').addEventListener('click', () => this.resetRecordUI());
     document.getElementById('addToMapBtn').addEventListener('click', () => this.addToMap());
+    document.getElementById('photoInput').addEventListener('change', (e) => this.onPhotoChosen(e));
+    document.getElementById('areaSearchForm').addEventListener('submit', (e) => this.onAreaSearch(e));
 
     this.renderTagPicker();
 
@@ -83,6 +87,7 @@ class App {
     }
 
     const btn = document.getElementById('recordBtn');
+    const label = document.getElementById('recordBtnLabel');
     try {
       if (!this.processor) {
         this.processor = new AudioProcessor(document.getElementById('fftCanvas'));
@@ -93,14 +98,15 @@ class App {
       this.processor.startVisualization();
       this.isRecording = true;
       this.recordStart = Date.now();
-      btn.textContent = 'Tap to stop';
+      label.textContent = 'Recording — tap to stop';
       btn.classList.add('recording');
       document.getElementById('recordTimer').classList.remove('hidden');
       this.timerInterval = setInterval(() => this.updateTimer(), 200);
-      this.recordTimeout = setTimeout(() => this.stopRecording(), MAX_RECORD_MS);
+      this.recordTimeout = setTimeout(() => this.stopRecording(), SAFETY_MAX_RECORD_MS);
     } catch (err) {
       console.error(err);
-      document.getElementById('recordHint').textContent = 'Could not access the microphone — check permissions.';
+      label.textContent = 'Tap to record';
+      alert('Could not access the microphone — check your browser/site permissions and try again.');
     }
   }
 
@@ -116,7 +122,7 @@ class App {
     this.isRecording = false;
 
     const btn = document.getElementById('recordBtn');
-    btn.textContent = 'Tap to record';
+    document.getElementById('recordBtnLabel').textContent = 'Tap to record';
     btn.classList.remove('recording');
     document.getElementById('recordTimer').classList.add('hidden');
 
@@ -133,12 +139,26 @@ class App {
     document.getElementById('reviewPanel').classList.remove('hidden');
   }
 
+  onPhotoChosen(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    this.photoBlob = file;
+    const preview = document.getElementById('photoPreview');
+    preview.src = URL.createObjectURL(file);
+    preview.classList.remove('hidden');
+    document.getElementById('photoLabel').textContent = 'Change photo';
+  }
+
   resetRecordUI() {
     this.recordedBlob = null;
     this.sonogramBlob = null;
+    this.photoBlob = null;
     this.selectedTags.clear();
     document.querySelectorAll('.tag-chip.selected').forEach((c) => c.classList.remove('selected'));
     document.getElementById('customTag').value = '';
+    document.getElementById('photoInput').value = '';
+    document.getElementById('photoPreview').classList.add('hidden');
+    document.getElementById('photoLabel').textContent = 'Add a photo (optional)';
     document.getElementById('uploadStatus').textContent = '';
     document.getElementById('uploadStatus').classList.remove('error');
     document.getElementById('reviewPanel').classList.add('hidden');
@@ -180,20 +200,26 @@ class App {
 
       const audioPath = `audio/${id}.${audioExt}`;
       const sonogramPath = `sonograms/${id}.png`;
+      const photoPath = this.photoBlob ? `photos/${id}.${(this.photoBlob.type.split('/')[1] || 'jpg')}` : null;
 
-      const [audioUpload, sonogramUpload] = await Promise.all([
+      const uploads = [
         supabase.storage.from(BUCKET).upload(audioPath, this.recordedBlob, { contentType: this.recordedBlob.type }),
         supabase.storage.from(BUCKET).upload(sonogramPath, this.sonogramBlob, { contentType: 'image/png' }),
-      ]);
-      if (audioUpload.error) throw audioUpload.error;
-      if (sonogramUpload.error) throw sonogramUpload.error;
+      ];
+      if (photoPath) {
+        uploads.push(supabase.storage.from(BUCKET).upload(photoPath, this.photoBlob, { contentType: this.photoBlob.type }));
+      }
+
+      const results = await Promise.all(uploads);
+      results.forEach((r) => { if (r.error) throw r.error; });
 
       const audioUrl = supabase.storage.from(BUCKET).getPublicUrl(audioPath).data.publicUrl;
       const sonogramUrl = supabase.storage.from(BUCKET).getPublicUrl(sonogramPath).data.publicUrl;
+      const photoUrl = photoPath ? supabase.storage.from(BUCKET).getPublicUrl(photoPath).data.publicUrl : null;
 
       const { error: insertError } = await supabase.from('sounds').insert({
         id, tags, lat: position.lat, lng: position.lng,
-        audio_url: audioUrl, sonogram_url: sonogramUrl,
+        audio_url: audioUrl, sonogram_url: sonogramUrl, photo_url: photoUrl,
       });
       if (insertError) throw insertError;
 
@@ -241,6 +267,35 @@ class App {
     }
   }
 
+  async onAreaSearch(e) {
+    e.preventDefault();
+    const input = document.getElementById('areaSearchInput');
+    const statusEl = document.getElementById('areaSearchStatus');
+    const query = input.value.trim();
+    if (!query) return;
+
+    statusEl.classList.remove('hidden', 'error');
+    statusEl.textContent = 'Searching…';
+
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`;
+      const res = await fetch(url, { headers: { Accept: 'application/json' } });
+      const results = await res.json();
+      if (!results.length) {
+        statusEl.textContent = `Couldn't find "${query}".`;
+        statusEl.classList.add('error');
+        return;
+      }
+      const { lat, lon } = results[0];
+      this.map.setView([parseFloat(lat), parseFloat(lon)], 13);
+      statusEl.classList.add('hidden');
+    } catch (err) {
+      console.error(err);
+      statusEl.textContent = 'Search failed — check your connection and try again.';
+      statusEl.classList.add('error');
+    }
+  }
+
   async loadSounds() {
     const { data, error } = await supabase.from('sounds').select('*').order('created_at', { ascending: true });
     if (error) { console.error(error); return; }
@@ -260,8 +315,10 @@ class App {
     const icon = L.divIcon({ className: '', html: '<div class="sound-dot"></div>', iconSize: [18, 18] });
     const marker = L.marker([row.lat, row.lng], { icon }).addTo(this.markersLayer);
     const tagsHtml = (row.tags || []).map((t) => `<span>${t}</span>`).join('');
+    const photoHtml = row.photo_url ? `<img src="${row.photo_url}" alt="photo">` : '';
     marker.bindPopup(`
       <div class="pin-popup">
+        ${photoHtml}
         <img src="${row.sonogram_url}" alt="sonogram">
         <div class="pin-tags">${tagsHtml}</div>
         <audio controls src="${row.audio_url}"></audio>

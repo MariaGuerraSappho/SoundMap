@@ -10,7 +10,8 @@ create table if not exists public.sounds (
   lat double precision not null,
   lng double precision not null,
   audio_url text not null,
-  sonogram_url text not null
+  sonogram_url text not null,
+  photo_url text
 );
 
 alter table public.sounds enable row level security;

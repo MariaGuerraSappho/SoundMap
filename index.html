@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Conference Sound Map</title>
+<title>Sound Map</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Nunito+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -12,7 +12,7 @@
 </head>
 <body>
   <header class="app-header">
-    <h1>Conference Sound Map</h1>
+    <h1>Sound Map</h1>
   </header>
 
   <nav class="tab-nav">
@@ -26,16 +26,24 @@
 
   <!-- Record Tab -->
   <section class="tab-content active" id="recordTab">
+    <button class="btn-record" id="recordBtn">
+      <span class="record-dot" id="recordDot"></span>
+      <span id="recordBtnLabel">Tap to record</span>
+    </button>
+
     <div class="record-stage">
       <canvas id="fftCanvas" class="sonogram-canvas"></canvas>
       <div class="record-timer hidden" id="recordTimer">0s</div>
     </div>
 
-    <button class="btn-record" id="recordBtn">Tap to record</button>
-    <p class="record-hint" id="recordHint">Records up to 15 seconds — tap again to stop early.</p>
-
     <div class="review-panel hidden" id="reviewPanel">
       <audio id="reviewAudio" controls></audio>
+
+      <div class="photo-picker">
+        <img id="photoPreview" class="photo-preview hidden" alt="Photo preview">
+        <label class="btn-secondary photo-label" for="photoInput" id="photoLabel">Add a photo (optional)</label>
+        <input type="file" id="photoInput" accept="image/*" capture="environment" class="hidden">
+      </div>
 
       <div class="tag-picker" id="tagPicker"></div>
 
@@ -51,6 +59,11 @@
 
   <!-- Map Tab -->
   <section class="tab-content" id="mapTab">
+    <form class="area-search" id="areaSearchForm">
+      <input type="text" id="areaSearchInput" placeholder="Jump to an area, e.g. Cologne" autocomplete="off">
+      <button type="submit" class="btn-primary area-search-btn">Go</button>
+    </form>
+    <p class="status-line hidden" id="areaSearchStatus"></p>
     <div id="leafletMap" class="leaflet-map"></div>
   </section>
 
