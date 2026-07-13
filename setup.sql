@@ -11,7 +11,9 @@ create table if not exists public.sounds (
   lng double precision not null,
   audio_url text not null,
   sonogram_url text not null,
-  photo_url text
+  photo_url text,
+  path_id uuid,
+  path_seq integer
 );
 
 alter table public.sounds enable row level security;
@@ -39,3 +41,10 @@ create policy "Anyone can upload to sound-map bucket"
 
 -- Enables realtime updates so new pins appear live on everyone's map.
 alter publication supabase_realtime add table public.sounds;
+
+-- ─────────────────────────────────────────────────────────────
+-- MIGRATION: only needed if you already ran the block above once
+-- before "listening paths" existed. Safe to run again either way.
+-- ─────────────────────────────────────────────────────────────
+alter table public.sounds add column if not exists path_id uuid;
+alter table public.sounds add column if not exists path_seq integer;

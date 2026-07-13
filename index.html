@@ -26,6 +26,17 @@
 
   <!-- Record Tab -->
   <section class="tab-content active" id="recordTab">
+    <div class="path-bar">
+      <div class="path-idle" id="pathIdle">
+        <button type="button" class="btn-secondary path-start-btn" id="pathStartBtn">Start a listening path</button>
+        <p class="path-hint">Record several sounds on a walk and they'll be joined as one path on the map, instead of a single point.</p>
+      </div>
+      <div class="path-active hidden" id="pathActive">
+        <span class="path-active-label">🧵 Listening path — <strong id="pathCount">0</strong> sounds so far</span>
+        <button type="button" class="btn-secondary path-end-btn" id="pathEndBtn">End path</button>
+      </div>
+    </div>
+
     <button class="btn-record" id="recordBtn">
       <span class="record-dot" id="recordDot"></span>
       <span id="recordBtnLabel">Tap to record</span>
@@ -46,8 +57,12 @@
       </div>
 
       <div class="tag-picker" id="tagPicker"></div>
+      <div class="tag-picker" id="customTagsPicker"></div>
 
-      <input type="text" id="customTag" class="custom-tag-input" placeholder="Add your own tag (optional)" maxlength="24">
+      <div class="custom-tag-row">
+        <input type="text" id="customTag" class="custom-tag-input" placeholder="Add your own tag" maxlength="24">
+        <button type="button" class="btn-secondary custom-tag-add" id="customTagAdd">Add</button>
+      </div>
 
       <div class="review-actions">
         <button class="btn-secondary" id="discardBtn">Discard</button>
@@ -66,6 +81,12 @@
     <p class="status-line hidden" id="areaSearchStatus"></p>
     <div id="leafletMap" class="leaflet-map"></div>
   </section>
+
+  <footer class="app-footer">Developed by Maria Sappho</footer>
+
+  <div class="lightbox hidden" id="lightbox">
+    <img id="lightboxImg" alt="">
+  </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script type="module" src="main.js"></script>

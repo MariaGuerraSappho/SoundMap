@@ -25,10 +25,16 @@ class App {
     this.sonogramBlob = null;
     this.photoBlob = null;
     this.selectedTags = new Set();
+    this.customTags = [];
+
+    this.activePathId = null;
+    this.pathSeq = 0;
 
     this.map = null;
     this.mapMounted = false;
     this.markersLayer = null;
+    this.pathLines = new Map();
+    this.pathPoints = new Map();
   }
 
   init() {
@@ -45,6 +51,16 @@ class App {
     document.getElementById('addToMapBtn').addEventListener('click', () => this.addToMap());
     document.getElementById('photoInput').addEventListener('change', (e) => this.onPhotoChosen(e));
     document.getElementById('areaSearchForm').addEventListener('submit', (e) => this.onAreaSearch(e));
+
+    document.getElementById('customTagAdd').addEventListener('click', () => this.addCustomTag());
+    document.getElementById('customTag').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); this.addCustomTag(); }
+    });
+
+    document.getElementById('lightbox').addEventListener('click', () => this.closeLightbox());
+
+    document.getElementById('pathStartBtn').addEventListener('click', () => this.startPath());
+    document.getElementById('pathEndBtn').addEventListener('click', () => this.endPath());
 
     this.renderTagPicker();
 
@@ -67,6 +83,52 @@ class App {
         }
       });
     });
+  }
+
+  addCustomTag() {
+    const input = document.getElementById('customTag');
+    const value = input.value.trim();
+    if (!value || this.customTags.includes(value)) { input.value = ''; return; }
+    this.customTags.push(value);
+    input.value = '';
+    this.renderCustomTagChips();
+  }
+
+  renderCustomTagChips() {
+    const el = document.getElementById('customTagsPicker');
+    el.innerHTML = this.customTags.map((t, i) => `
+      <span class="tag-chip custom">${t}<button type="button" class="tag-chip-remove" data-index="${i}" aria-label="Remove tag ${t}">×</button></span>
+    `).join('');
+    el.querySelectorAll('.tag-chip-remove').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.customTags.splice(Number(btn.dataset.index), 1);
+        this.renderCustomTagChips();
+      });
+    });
+  }
+
+  startPath() {
+    this.activePathId = crypto.randomUUID();
+    this.pathSeq = 0;
+    document.getElementById('pathIdle').classList.add('hidden');
+    document.getElementById('pathActive').classList.remove('hidden');
+    document.getElementById('pathCount').textContent = '0';
+  }
+
+  endPath() {
+    this.activePathId = null;
+    this.pathSeq = 0;
+    document.getElementById('pathIdle').classList.remove('hidden');
+    document.getElementById('pathActive').classList.add('hidden');
+  }
+
+  openLightbox(src) {
+    document.getElementById('lightboxImg').src = src;
+    document.getElementById('lightbox').classList.remove('hidden');
+  }
+
+  closeLightbox() {
+    document.getElementById('lightbox').classList.add('hidden');
   }
 
   switchTab(tab) {
@@ -154,7 +216,9 @@ class App {
     this.sonogramBlob = null;
     this.photoBlob = null;
     this.selectedTags.clear();
+    this.customTags = [];
     document.querySelectorAll('.tag-chip.selected').forEach((c) => c.classList.remove('selected'));
+    document.getElementById('customTagsPicker').innerHTML = '';
     document.getElementById('customTag').value = '';
     document.getElementById('photoInput').value = '';
     document.getElementById('photoPreview').classList.add('hidden');
@@ -174,9 +238,8 @@ class App {
       return;
     }
 
-    const customTag = document.getElementById('customTag').value.trim();
-    const tags = [...this.selectedTags];
-    if (customTag) tags.push(customTag);
+    this.addCustomTag(); // catch anything left un-added in the input
+    const tags = [...this.selectedTags, ...this.customTags];
 
     statusEl.classList.remove('error');
     statusEl.textContent = 'Finding your location…';
@@ -217,18 +280,27 @@ class App {
       const sonogramUrl = supabase.storage.from(BUCKET).getPublicUrl(sonogramPath).data.publicUrl;
       const photoUrl = photoPath ? supabase.storage.from(BUCKET).getPublicUrl(photoPath).data.publicUrl : null;
 
+      const pathSeq = this.activePathId ? this.pathSeq : null;
       const { error: insertError } = await supabase.from('sounds').insert({
         id, tags, lat: position.lat, lng: position.lng,
         audio_url: audioUrl, sonogram_url: sonogramUrl, photo_url: photoUrl,
+        path_id: this.activePathId, path_seq: pathSeq,
       });
       if (insertError) throw insertError;
 
-      statusEl.textContent = 'Added! Opening the map…';
-      setTimeout(() => {
-        this.resetRecordUI();
-        this.switchTab('map');
-        if (this.map) this.map.setView([position.lat, position.lng], Math.max(this.map.getZoom(), 15));
-      }, 700);
+      if (this.activePathId) {
+        this.pathSeq += 1;
+        document.getElementById('pathCount').textContent = String(this.pathSeq);
+        statusEl.textContent = 'Added to your path — ready for the next sound.';
+        setTimeout(() => this.resetRecordUI(), 900);
+      } else {
+        statusEl.textContent = 'Added! Opening the map…';
+        setTimeout(() => {
+          this.resetRecordUI();
+          this.switchTab('map');
+          if (this.map) this.map.setView([position.lat, position.lng], Math.max(this.map.getZoom(), 15));
+        }, 700);
+      }
     } catch (err) {
       console.error(err);
       statusEl.textContent = 'Upload failed — check your connection and try again.';
@@ -299,31 +371,72 @@ class App {
   async loadSounds() {
     const { data, error } = await supabase.from('sounds').select('*').order('created_at', { ascending: true });
     if (error) { console.error(error); return; }
-    data.forEach((row) => this.addMarker(row));
+    data.forEach((row) => this.addSound(row));
   }
 
   subscribeToNewSounds() {
     supabase
       .channel('sounds-inserts')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'sounds' }, (payload) => {
-        this.addMarker(payload.new);
+        this.addSound(payload.new);
       })
       .subscribe();
   }
 
+  addSound(row) {
+    this.addMarker(row);
+    if (row.path_id) this.addToPathLine(row);
+  }
+
+  // Deterministic color per path, so the same journey is always the same
+  // color and different contributors' paths read as distinct crossing lines.
+  colorForPath(pathId) {
+    let hash = 0;
+    for (let i = 0; i < pathId.length; i++) hash = (hash * 31 + pathId.charCodeAt(i)) | 0;
+    const hue = Math.abs(hash) % 360;
+    return `hsl(${hue}, 55%, 40%)`;
+  }
+
+  addToPathLine(row) {
+    if (!this.pathPoints.has(row.path_id)) this.pathPoints.set(row.path_id, []);
+    const points = this.pathPoints.get(row.path_id);
+    points.push({ seq: row.path_seq || 0, lat: row.lat, lng: row.lng });
+    points.sort((a, b) => a.seq - b.seq);
+
+    const latlngs = points.map((p) => [p.lat, p.lng]);
+    const color = this.colorForPath(row.path_id);
+
+    if (this.pathLines.has(row.path_id)) {
+      this.pathLines.get(row.path_id).setLatLngs(latlngs);
+    } else if (latlngs.length > 1) {
+      const line = L.polyline(latlngs, { color, weight: 3, opacity: 0.75 }).addTo(this.markersLayer);
+      this.pathLines.set(row.path_id, line);
+    }
+  }
+
   addMarker(row) {
-    const icon = L.divIcon({ className: '', html: '<div class="sound-dot"></div>', iconSize: [18, 18] });
+    const color = row.path_id ? this.colorForPath(row.path_id) : null;
+    const dotStyle = color ? ` style="background:${color}"` : '';
+    const icon = L.divIcon({ className: '', html: `<div class="sound-dot"${dotStyle}></div>`, iconSize: [18, 18] });
     const marker = L.marker([row.lat, row.lng], { icon }).addTo(this.markersLayer);
     const tagsHtml = (row.tags || []).map((t) => `<span>${t}</span>`).join('');
-    const photoHtml = row.photo_url ? `<img src="${row.photo_url}" alt="photo">` : '';
+    const photoHtml = row.photo_url ? `<img src="${row.photo_url}" alt="photo" data-full="${row.photo_url}">` : '';
+    const pathBadge = row.path_id ? '<div class="pin-path-badge">🧵 Part of a listening path</div>' : '';
     marker.bindPopup(`
       <div class="pin-popup">
         ${photoHtml}
-        <img src="${row.sonogram_url}" alt="sonogram">
+        <img src="${row.sonogram_url}" alt="sonogram" data-full="${row.sonogram_url}">
         <div class="pin-tags">${tagsHtml}</div>
+        ${pathBadge}
         <audio controls src="${row.audio_url}"></audio>
       </div>
-    `);
+    `, { maxWidth: 260 });
+
+    marker.on('popupopen', (e) => {
+      e.popup.getElement().querySelectorAll('img[data-full]').forEach((img) => {
+        img.addEventListener('click', () => this.openLightbox(img.dataset.full));
+      });
+    });
   }
 }
 
