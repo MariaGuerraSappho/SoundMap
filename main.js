@@ -303,7 +303,8 @@ class App {
       }
     } catch (err) {
       console.error(err);
-      statusEl.textContent = 'Upload failed — check your connection and try again.';
+      const detail = (err && (err.message || err.error_description)) || 'unknown error';
+      statusEl.textContent = `Upload failed: ${detail}`;
       statusEl.classList.add('error');
     } finally {
       btn.disabled = false;
