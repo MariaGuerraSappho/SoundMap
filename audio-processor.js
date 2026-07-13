@@ -54,8 +54,11 @@ export class AudioProcessor {
     if (this.isVisualizing) return;
     this.isVisualizing = true;
     this._resizeCanvas();
-    this.fftCtx.fillStyle = '#0f172a';
-    this.fftCtx.fillRect(0, 0, this.fftCanvas.width, this.fftCanvas.height);
+    // Leave the canvas transparent (showing the stage's own background)
+    // rather than painting it solid — a hard-filled canvas made the
+    // sonogram look like it was slowly "unfilling" from black as the
+    // scroll caught up, instead of just appearing.
+    this.fftCtx.clearRect(0, 0, this.fftCanvas.width, this.fftCanvas.height);
     this._visualize();
   }
 
@@ -81,7 +84,11 @@ export class AudioProcessor {
     const height = canvas.height;
     if (width <= 1 || height <= 1) return;
 
-    const imageData = ctx.getImageData(1, 0, width - 1, height);
+    // Move several pixels per frame (not just 1) so the sonogram fills
+    // the stage in a couple of seconds instead of slowly creeping across
+    // it over 10+ seconds.
+    const shift = Math.min(4, width - 1);
+    const imageData = ctx.getImageData(shift, 0, width - shift, height);
     ctx.putImageData(imageData, 0, 0);
 
     const barHeight = height / this.bufferLength;
@@ -90,7 +97,7 @@ export class AudioProcessor {
       const percent = value / 255;
       const hue = percent * 300;
       ctx.fillStyle = `hsl(${hue}, 90%, 70%)`;
-      ctx.fillRect(width - 1, height - (i + 1) * barHeight, 1, barHeight + 1);
+      ctx.fillRect(width - shift, height - (i + 1) * barHeight, shift, barHeight + 1);
     }
   }
 
