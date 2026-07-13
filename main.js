@@ -63,6 +63,7 @@ class App {
     document.getElementById('pathEndBtn').addEventListener('click', () => this.endPath());
 
     this.renderTagPicker();
+    this.restorePathState();
 
     const initialTab = location.hash.slice(1);
     if (initialTab === 'map') this.switchTab('map');
@@ -110,6 +111,7 @@ class App {
   startPath() {
     this.activePathId = crypto.randomUUID();
     this.pathSeq = 0;
+    this.savePathState();
     document.getElementById('pathIdle').classList.add('hidden');
     document.getElementById('pathActive').classList.remove('hidden');
     document.getElementById('pathCount').textContent = '0';
@@ -118,8 +120,32 @@ class App {
   endPath() {
     this.activePathId = null;
     this.pathSeq = 0;
+    localStorage.removeItem('soundmap_active_path');
     document.getElementById('pathIdle').classList.remove('hidden');
     document.getElementById('pathActive').classList.add('hidden');
+  }
+
+  // Path state lives in memory only by default, which loses it if the
+  // phone locks, the browser backgrounds the tab, or the page reloads
+  // mid-walk. Persist it so a listening path survives all of that.
+  savePathState() {
+    localStorage.setItem('soundmap_active_path', JSON.stringify({ id: this.activePathId, seq: this.pathSeq }));
+  }
+
+  restorePathState() {
+    const raw = localStorage.getItem('soundmap_active_path');
+    if (!raw) return;
+    try {
+      const { id, seq } = JSON.parse(raw);
+      if (!id) return;
+      this.activePathId = id;
+      this.pathSeq = seq || 0;
+      document.getElementById('pathIdle').classList.add('hidden');
+      document.getElementById('pathActive').classList.remove('hidden');
+      document.getElementById('pathCount').textContent = String(this.pathSeq);
+    } catch (err) {
+      localStorage.removeItem('soundmap_active_path');
+    }
   }
 
   openLightbox(src) {
@@ -290,6 +316,7 @@ class App {
 
       if (this.activePathId) {
         this.pathSeq += 1;
+        this.savePathState();
         document.getElementById('pathCount').textContent = String(this.pathSeq);
         statusEl.textContent = 'Added to your path — ready for the next sound.';
         setTimeout(() => this.resetRecordUI(), 900);
